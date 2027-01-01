@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="{{TOKEN}}">
+<title>MemoryPilot</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<script>
+document.documentElement.dataset.theme = "light";
+try { if (localStorage.getItem("look") === "dark") document.documentElement.dataset.theme = "dark"; } catch { /* light */ }
+</script>
+<style>
+@font-face { font-family: "Hanken Grotesk"; src: url(hanken.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light;
+  --ink: #0d2745; --muted: #4f6a86; --line: #d8e7f3; --row: #e4eef7; --bg: #fff; --card: #fff; --hover: #f0f7fd; --pale: #fff;
+  --accent: #0a62c4; --grad: linear-gradient(115deg,#1463f3,#0787c0); --infobg: #dcedff; --track: #dcedf8; --tick: #8fbfe0;
+  --good: #0b7348; --low: #955100; --bad: #bd2339; --goodbg: #d9f6e8; --lowbg: #ffedc9; --badbg: #ffe1e5;
+  --shadow: 0 10px 40px #22303f17; --halo: 0 0 0 11px #fff, 0 18px 70px 10px #0a86d83d; --glow: 0 8px 20px #0a86d840;
+  --k1: #257de0; --k2: #f47230; --k3: #00b894; --k4: #f2a600; --k5: #ee7fac; --k6: #9fb2c5;
+}
+[data-theme=dark] {
+  color-scheme: dark;
+  --ink: #edf5fd; --muted: #a9bfd6; --line: #2a4058; --row: #263a50; --bg: #0f1f31; --card: #14253a; --hover: #1c324b; --pale: #1f3650;
+  --accent: #79c4ff; --grad: linear-gradient(115deg,#1463f3,#0787c0); --infobg: #1c4066; --track: #26405a; --tick: #4e7598;
+  --good: #6fe3ab; --low: #ffcf7a; --bad: #ffa9b4; --goodbg: #14493a; --lowbg: #4a3719; --badbg: #54242f;
+  --shadow: 0 20px 60px #0006; --halo: 0 0 0 11px #14253a, 0 18px 80px 12px #0a86d855; --glow: 0 8px 20px #0004;
+  --k1: #338ced; --k2: #e76624; --k3: #00a888; --k4: #d28e05; --k5: #e24d8b; --k6: #6d88a3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 1760px; height: 100dvh; display: flex; flex-direction: column; padding: 14px 26px 18px; background: var(--bg); color: var(--ink); font: 15.5px/1.45 "Hanken Grotesk","Segoe UI",system-ui,sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+html { background: var(--bg); }
+h1, h2, p { margin: 0; }
+h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+small, .soft { color: var(--muted); font-size: 14px; }
+button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: 650 14.5px/1.25 "Hanken Grotesk","Segoe UI",sans-serif; min-height: 40px; padding: 8px 16px; border-radius: 12px; border: 0; background: var(--pale); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); transition: background-color .18s, transform .16s; }
+button:hover { background: var(--infobg); }
+button.icon { width: 42px; min-height: 42px; padding: 0; border-radius: 50%; } button.icon.off { color: #fff; background: linear-gradient(135deg,#ff5f6d,#d3173d); box-shadow: 0 8px 20px #d3173d4d; } button.icon.off:hover { filter: brightness(1.08); }
+button.danger { background: linear-gradient(115deg,#f0455a,#c9153a) !important; box-shadow: 0 8px 20px #d3173d4d !important; }
+body.paused .view { filter: saturate(.35); opacity: .75; transition: .3s; }
+button:active { transform: scale(.97); }
+button:disabled { opacity: .55; cursor: default; }
+button.main { background: var(--grad); color: #fff; box-shadow: var(--glow); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+nav { display: flex; gap: 4px; margin-left: 26px; padding: 4px; border-radius: 15px; background: var(--hover); }
+nav button { min-height: 36px; padding: 6px 18px; background: none; box-shadow: none; color: var(--ink); }
+nav button[aria-current=page] { background: var(--grad); color: #fff; box-shadow: var(--glow); }
+main { flex: 1; min-height: 0; }
+.view { height: 100%; min-height: 0; display: grid; gap: 16px; }
+.scroll { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--tick) transparent; }
+header img { border-radius: 12px; box-shadow: var(--glow); }
+header b { display: block; font-size: 18px; letter-spacing: -.02em; line-height: 1.2; }
+header .space { flex: 1; } .by a { color: inherit; text-decoration: none; } .by a:last-child { color: var(--accent); font-weight: 650; } .by a:hover { text-decoration: underline; } #when { margin-right: 8px; } .by strong { font-weight: 800; color: var(--ink); } .by i { font-style: normal; color: var(--accent); }
+
+#now { grid-template-rows: auto minmax(0,1fr); }
+.stage { display: grid; grid-template-columns: minmax(250px,1fr) auto minmax(320px,1.2fr); gap: 20px 44px; align-items: center; }
+.middle-col { display: flex; align-items: center; gap: 34px; padding: 18px 10px; }
+.hero { font-size: 62px; font-weight: 760; letter-spacing: -.055em; line-height: 1; color: var(--accent); }
+.hero i { font-style: normal; font-size: 27px; letter-spacing: -.03em; margin-left: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 12px; padding: 4px 13px; border-radius: 99px; font-weight: 700; }
+.pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.good { color: var(--good); background: var(--goodbg); } .low { color: var(--low); background: var(--lowbg); } .bad { color: var(--bad); background: var(--badbg); }
+.meter { margin-bottom: 10px; }
+.meter div:first-child { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.meter b { font-size: 16px; white-space: nowrap; }
+.track { height: 9px; border-radius: 9px; background: var(--track); overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg,#1463f3,#10c4dc); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+#past { display: block; width: 100%; height: 30px; margin-top: 12px; }
+.free { display: flex; align-items: center; gap: 16px; }
+
+.ring { position: relative; flex: none; width: 264px; height: 264px; border-radius: 50%; box-shadow: var(--halo); }
+.ring svg { width: 100%; height: 100%; display: block; }
+.ring circle.part { fill: none; stroke-width: 15; cursor: pointer; transition: stroke-dasharray .9s cubic-bezier(.2,.8,.2,1), stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1), opacity .2s, stroke-width .2s; }
+.ring[data-on] .part { opacity: .28; } .ring .part.on { opacity: 1; stroke-width: 18; }
+.middle { position: absolute; inset: 54px; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.middle strong { font-size: 42px; font-weight: 760; letter-spacing: -.055em; line-height: 1; color: var(--accent); }
+.middle strong i { font-style: normal; font-size: 19px; letter-spacing: -.02em; margin-left: 3px; }
+.middle span { margin-top: 4px; font-weight: 650; font-size: 14px; line-height: 1.2; } .middle small { font-size: 12.5px; }
+
+ul { list-style: none; margin: 0; padding: 0; }
+.tips { margin-top: 6px; max-height: 216px; }
+.tips li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 14px; align-items: center; padding: 7px 6px 7px 0; border-top: 1px solid var(--row); }
+.name { display: block; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.size { font-weight: 700; white-space: nowrap; }
+.tips .size { color: var(--good); font-size: 17px; }
+.empty { padding: 16px 0; color: var(--muted); }
+
+.legend { display: grid; gap: 4px; }
+.legend button { white-space: nowrap; min-height: 32px; gap: 9px; padding: 4px 10px; color: var(--ink); font-weight: 600; background: none; box-shadow: none; justify-content: flex-start; }
+.legend button:hover { background: var(--hover); } .legend b { margin-left: auto; padding-left: 12px; }
+.legend button { min-height: 36px; gap: 8px; padding: 6px 13px; color: var(--ink); font-weight: 600; }
+.legend b { font-weight: 700; }
+.dot { flex: none; width: 11px; height: 11px; border-radius: 4px; }
+
+.cards { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 18px; min-height: 0; }
+.card { display: flex; flex-direction: column; min-height: 0; padding: 15px 18px 12px 22px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.bars { margin-top: 6px; padding-right: 6px; }
+.row { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(50px,1fr) 64px 66px; gap: 13px; align-items: center; min-height: 36px; }
+.row button.open { min-height: 0; padding: 3px 0; gap: 7px; background: none; box-shadow: none; color: var(--ink); font-size: 15px; justify-content: flex-start; min-width: 0; }
+.row button.open::before { content: "▸"; width: 11px; color: var(--accent); font-size: 14px; line-height: 1; transition: transform .2s; }
+.row button.open[aria-expanded=true]::before { transform: rotate(90deg); } .row button.open:disabled { opacity: 1; } .row button.open:disabled::before { visibility: hidden; }
+.label { display: flex; align-items: baseline; gap: 10px; min-width: 0; } .label button { flex: none; max-width: 100%; } .label small { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inside { margin: 0 0 8px 16px; padding: 4px 79px 4px 14px; border-left: 2px solid var(--line); }
+.inside li { display: grid; grid-template-columns: minmax(0,1fr) 110px 70px; gap: 12px; padding: 3px 0; font-size: 14px; }
+.inside li span:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.bars .line { height: 10px; }
+.bars .line i { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.bars .size { text-align: right; }
+.chats { flex: 1; margin: 6px 0 10px; padding-right: 6px; }
+.chats li { display: grid; grid-template-columns: 10px minmax(0,1fr) auto 66px; gap: 13px; align-items: center; padding: 6px 0; border-top: 1px solid var(--row); }
+.live { width: 10px; height: 10px; border-radius: 50%; background: var(--k6); }
+.live.busy { background: var(--k3); animation: beat 1.8s infinite; }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #00b89466; } 70%,100% { box-shadow: 0 0 0 9px #00b89400; } }
+.auto { display: flex; align-items: center; gap: 10px; padding: 8px 13px; border-radius: 13px; background: var(--hover); font-weight: 600; }
+.switch { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 20px; background: var(--k6); cursor: pointer; transition: background .2s; position: relative; }
+.switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0004; transition: transform .22s cubic-bezier(.3,1.5,.6,1); }
+.switch:checked { background: linear-gradient(115deg,#1463f3,#10b4dc); } .switch:checked::after { transform: translateX(18px); } .switch:disabled { opacity: .4; cursor: not-allowed; }
+.tick { appearance: none; width: 21px; height: 21px; margin: 0; border-radius: 7px; border: 2px solid var(--tick); cursor: pointer; display: grid; place-content: center; transition: .15s; vertical-align: middle; }
+.tick::after { content: ""; width: 10px; height: 5px; margin-top: -3px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) scale(0); transition: transform .15s; } .tick:checked { border-color: transparent; background: var(--grad); } .tick:checked::after { transform: rotate(-45deg) scale(1); } .tick:disabled { opacity: .25; cursor: default; }
+tr.chosen td { background: var(--hover); } .lock { min-height: 29px; width: 32px; padding: 0; border-radius: 9px; color: var(--muted); background: none; box-shadow: none; } .lock[aria-pressed=true], .locked { color: var(--accent); } .locked { display: inline-grid; place-items: center; height: 29px; } .acts { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+.auto select { font: inherit; color: var(--accent); padding: 5px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); }
+.note { margin-top: 7px; font-size: 13px; }
+button.small { min-height: 29px; padding: 3px 12px; font-size: 13.5px; border-radius: 9px; }
+
+#background { grid-template-columns: minmax(0,1fr) 340px; }
+.sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; } .sum strong { font-size: 30px; font-weight: 760; letter-spacing: -.04em; color: var(--accent); }
+table { width: 100%; border-collapse: collapse; } th { position: sticky; top: 0; z-index: 1; background: var(--card); text-align: left; font-size: 13px; font-weight: 650; color: var(--muted); padding: 7px 10px 7px 0; }
+td { padding: 6px 10px 6px 0; border-top: 1px solid var(--row); vertical-align: middle; } td small { display: block; font-size: 12.5px; line-height: 1.25; } .num { text-align: right; white-space: nowrap; }
+.tag { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 650; white-space: nowrap; background: var(--hover); color: var(--muted); } .tag.low { background: var(--lowbg); color: var(--low); } .tag.good { background: var(--goodbg); color: var(--good); }
+.starts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 6px 5px 0; border-top: 1px solid var(--row); } .starts { margin: 8px 0; flex: 1; }
+
+#log { grid-template-columns: minmax(0,1.9fr) minmax(310px,1fr); grid-template-rows: minmax(230px,1.25fr) minmax(190px,1fr); }
+.story { grid-row: 1 / 3; grid-column: 2; }
+.hero-card { background: radial-gradient(120% 140% at 12% 0%,#1d6ff5 0%,#0d4fc4 42%,#08307f 100%); color: #fff; box-shadow: 0 18px 50px #0b4fc447; overflow: hidden; position: relative; }
+.hero-card::after { content: ""; position: absolute; width: 420px; height: 420px; right: -120px; top: -220px; border-radius: 50%; background: radial-gradient(circle,#2fe0ff55,transparent 65%); pointer-events: none; }
+.hero-card h2 { font-size: 21px; } .stats { display: flex; gap: 30px; margin: 4px 0 2px; } .stats div { line-height: 1.15; } .stats b { display: block; font-size: 25px; font-weight: 740; letter-spacing: -.035em; } .stats small { color: #cfe4ff; font-size: 13px; }
+.days { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 99px; background: #ffffff24; z-index: 1; } .days button { min-height: 30px; padding: 0 11px; background: none; box-shadow: none; color: #fff; font-size: 17px; border-radius: 99px; } .days button:hover:enabled { background: #ffffff2e; } .days button:disabled { opacity: .3; } .days span { min-width: 92px; text-align: center; font-weight: 650; }.head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; } .head .space { flex: 1; }
+select { font: 600 14.5px "Hanken Grotesk","Segoe UI",sans-serif; color: var(--accent); padding: 5px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); }
+#plot { position: relative; flex: 1; min-height: 0; margin: 12px 4px 20px 40px; touch-action: none; } #plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#plot span { position: absolute; color: #cfe4ff; font-size: 12.5px; white-space: nowrap; } #plot .y { right: calc(100% + 9px); transform: translateY(-50%); } #plot .x { top: calc(100% + 3px); transform: translateX(-50%); }
+#plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; z-index: 3; } #plot:focus-within #hair { width: 2px; background: #fff; }
+#hair { position: absolute; top: -6px; bottom: 0; width: 1px; background: linear-gradient(#fff,#ffffff40); } #spot { position: absolute; width: 15px; height: 15px; margin: -7.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #ffffff3d, 0 0 24px 6px #5ce4ff; }
+.mark { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #6ff0bd; box-shadow: 0 0 0 2px #0d4fc4; } .mark.bad { background: #ff8b9b; }
+.moment { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 26px; align-items: center; flex: 1; min-height: 0; } .moment .mini { position: relative; width: min(176px,100%); aspect-ratio: 1; margin: auto; } .mini svg { width: 100%; height: 100%; } .mini circle { fill: none; stroke-width: 13; transition: stroke-dasharray .35s, stroke-dashoffset .35s; }
+.mini div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; } .mini b { font-size: 29px; font-weight: 750; letter-spacing: -.045em; color: var(--accent); } .mini small { font-size: 12.5px; }
+.then { align-self: stretch; display: flex; flex-direction: column; justify-content: space-evenly; min-height: 0; overflow: hidden; } .then li { display: grid; grid-template-columns: minmax(0,150px) minmax(0,1fr) 64px; gap: 12px; align-items: center; font-size: 14.5px; } .then .line { height: 9px; } .then i { display: block; height: 100%; min-width: 3px; border-radius: 0 5px 5px 0; transition: width .35s; } .then b { text-align: right; }
+.line-of { position: relative; margin-top: 8px; padding: 2px 8px 0 0; } .line-of li { position: relative; display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 12px; padding-bottom: 15px; } .line-of li:not(:last-child)::before { content: ""; position: absolute; left: 18px; top: 36px; bottom: -2px; width: 2px; background: linear-gradient(var(--line),var(--row)); }
+.bead { display: grid; place-content: center; width: 38px; height: 38px; border-radius: 13px; color: var(--accent); background: var(--infobg); } .bead.good { color: var(--good); background: var(--goodbg); } .bead.bad { color: var(--bad); background: var(--badbg); } .bead.low { color: var(--low); background: var(--lowbg); }
+.line-of small { display: block; font-size: 13px; line-height: 1.3; } .plus { align-self: start; margin-top: 3px; padding: 2px 9px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--good); background: var(--goodbg); white-space: nowrap; }
+@media (max-width: 1400px) { .stage { gap: 20px 26px; } .middle-col { gap: 20px; } .ring { width: 220px; height: 220px; } .middle { inset: 44px; } .middle strong { font-size: 34px; } .middle small { display: none; } }
+@media (max-width: 1060px), (max-height: 600px) { body { height: auto; } .view, .cards, .stage { display: block; } .view > *, .cards > *, .stage > * { margin-bottom: 18px; } .scroll { max-height: none; } .scroll.tall { max-height: 60vh; } .middle-col { justify-content: center; flex-wrap: wrap; } #plot { height: 200px; flex: none; } .moment { min-height: 200px; } header { flex-wrap: wrap; } nav { margin: 0; } .row { grid-template-columns: minmax(0,1fr) 64px 66px; } .row .line { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" width="42" height="42" alt="">
+  <div><b>MemoryPilot</b><small class="by">Designed by <a href="https://hnlsoftware.in" target="_blank" rel="noopener"><strong>H<i>&amp;</i>L</strong> Software</a> · <a href="https://hnlsoftware.in" target="_blank" rel="noopener">hnlsoftware.in</a></small></div>
+  <nav aria-label="Screens"><button type="button" data-go="now">Now</button><button type="button" data-go="background">Background apps</button><button type="button" data-go="log">Log</button></nav>
+  <span class="space"></span>
+  <small id="when">Reading…</small>
+  <button id="pause" class="icon" type="button"></button>
+  <button id="look" class="icon" type="button"></button>
+  <button id="off" class="icon off" type="button" title="Shut down the PC" aria-label="Shut down the PC"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9M6.300 6.600a8 8 0 1 0 11.400 0"/></svg></button>
+</header>
+<main>
+  <div class="view" id="now">
+    <section class="stage">
+      <div>
+        <div class="free"><h1><span class="hero" id="free">–</span></h1><div><small>free right now</small><br><span class="pill good" id="level" style="margin:3px 0 0">Reading…</span></div></div>
+        <div class="meter" style="margin-top:12px"><div><span>RAM in use</span><b id="ram"></b></div><div class="track"><i id="ramBar" style="width:0"></i></div></div>
+        <div class="meter"><div><span title="What all programs have asked for, on RAM and disk together">Reserved in total</span><b id="used"></b></div><div class="track"><i id="usedBar" style="width:0"></i></div></div>
+        <svg id="past" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="Free memory in the last hour"></svg>
+        <small id="pastText"></small>
+      </div>
+      <div class="middle-col">
+        <div class="ring" id="ring">
+          <svg viewBox="0 0 200 200" role="img" aria-label="Memory by kind of program. The list below has the same numbers."><g id="ticks"></g><g id="parts" transform="rotate(-90 100 100)"></g></svg>
+          <div class="middle"><strong id="midSize">–</strong><span id="midName"></span><small id="midMore"></small></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div>
+        <h2>You can close now</h2>
+        <small id="tipText"></small>
+        <ul class="tips scroll" id="tips"></ul>
+      </div>
+    </section>
+    <section class="cards">
+      <div class="card"><h2>Where the memory goes</h2><ul class="bars scroll tall" id="bars"></ul></div>
+      <div class="card"><h2>Claude chats open</h2><ul class="chats scroll tall" id="chats"></ul>
+        <label class="auto"><input type="checkbox" class="switch" role="switch" id="auto"><span>Close idle chats by itself after</span>
+          <select id="minutes" aria-label="Minutes"><option>5</option><option>10</option><option>15</option><option>30</option><option>60</option><option>120</option></select><span>min</span></label>
+        <p class="soft note">A closed chat is not deleted. Open it in Claude and write, and it goes on. <b id="freed"></b></p>
+      </div>
+    </section>
+  </div>
+  <div class="view" id="background" hidden>
+    <div class="card"><div class="sum"><strong id="unused"></strong><span id="unusedText"></span><span style="flex:1"></span><button type="button" class="small" id="all"></button><button type="button" class="main" id="many" disabled>Close selected</button></div><small id="watched"></small>
+      <div class="scroll tall" style="margin-top:6px"><table><thead><tr><th style="width:36px"></th><th>Program</th><th>Verdict</th><th class="num">Uses now</th><th class="num">Running</th><th class="num">You used it</th><th>Starts with Windows</th><th></th></tr></thead><tbody id="report"></tbody></table></div></div>
+    <div class="card"><h2>Starts with Windows</h2><small>Switch off what you do not need at once. It still opens when you open it yourself.</small><ul class="starts scroll tall" id="starts"></ul>
+      <button id="startup" type="button">Open Windows’ own page</button></div>
+  </div>
+  <div class="view" id="log" hidden>
+    <div class="card hero-card"><div class="head"><h2>Free memory</h2><span class="space"></span><div class="days"><button type="button" id="older" aria-label="Day before">‹</button><span id="dayName"></span><button type="button" id="newer" aria-label="Day after">›</button></div></div>
+      <div class="stats" id="stats"></div><div id="plot"></div></div>
+    <div class="card story"><h2>Story of the day</h2><ul class="line-of scroll tall" id="events"></ul></div>
+    <div class="card"><div class="head"><h2 id="momentTitle"></h2><span class="space"></span><button type="button" class="small" id="latest" hidden>Back to latest</button></div><div class="moment"><div class="mini"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="miniParts" transform="rotate(-90 50 50)"></g></svg><div><b id="miniFree"></b><small>free</small></div></div><ul class="then" id="then"></ul></div></div>
+  </div>
+</main>
+<dialog id="sure"><h2></h2><p></p><div><button type="button" value="no">Not now</button><button type="button" class="main" value="yes"></button></div></dialog>
+<div id="message" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), GB = 1024 ** 3, MB = 1024 ** 2;
+const KINDS = ["Claude", "Browsers and WhatsApp", "Your work", "ChatGPT and Copilot", "McAfee and Dell", "Windows and other programs"];
+const color = (kind) => `var(--k${KINDS.indexOf(kind) + 1})`;
+const size = (b) => b >= GB ? [(b / GB).toFixed(1), "GB"] : [Math.round(b / MB), "MB"];
+const say = (b) => size(b).join(" ");
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const big = (e, b) => { const [n, u] = size(b); e.replaceChildren(n, make("i", "", u)); };
+const icon = (d, size = 20) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 2.1, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(k, v); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.append(p); return s; };
+const DRAW = { sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400", moon: "M20.500 14A8.500 8.500 0 0 1 10 3.500a8.500 8.500 0 1 0 10.500 10.500z", pause: "M9 5v14M15 5v14", play: "M8 5l11 7-11 7z", lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3", open: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 6.800-1", chat: "M4 5h16v11H9l-5 4z", close: "M6 6l12 12M18 6L6 18", power: "M12 3v9M6.300 6.600a8 8 0 1 0 11.400 0", alert: "M12 4l9 16H3zM12 10v4M12 17v.1", down: "M4 7l6 6 4-4 6 8M20 11v6h-6", swap: "M4 8h13l-3-3M20 16H7l3 3" };
+let now = null, picked = null, running = true;
+
+/** Keeps each row, so a button never jumps away under the mouse and keeps the focus. */
+function rows(box, items, key, build, fill) {
+  const old = new Map([...box.children].map((e) => [e.dataset.key, e]));
+  items.forEach((item, i) => {
+    const k = String(key(item)); let e = old.get(k);
+    if (!e) { e = build(item); e.dataset.key = k; }
+    old.delete(k); fill(e, item);
+    if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
+  });
+  old.forEach((e) => e.remove());
+}
+function message(text) { $("message").textContent = text; $("message").classList.add("on"); clearTimeout(message.t); message.t = setTimeout(() => $("message").classList.remove("on"), 4200); }
+async function send(path, body = {}) {
+  const r = await fetch(path, { method: "POST", headers: { "X-Memory": document.querySelector("meta[name=token]").content }, body: JSON.stringify(body) });
+  if (r.status === 403) { location.reload(); throw new Error("The program was started again"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.problem || "That did not work");
+  return d;
+}
+const attempt = (work) => work().catch((e) => message(e.message));
+function sure(title, text, yes, danger = false) {
+  const d = $("sure"); d.querySelector(".main").classList.toggle("danger", danger); d.querySelector("h2").textContent = title; d.querySelector("p").textContent = text; d.querySelector(".main").textContent = yes;
+  d.returnValue = ""; d.showModal();
+  return new Promise((done) => d.addEventListener("close", () => done(d.returnValue === "yes"), { once: true }));
+}
+$("sure").addEventListener("click", (e) => { if (e.target.value) $("sure").close(e.target.value); });
+
+async function closeTip(t, button) {
+  if (t.program) {
+    const p = now.programs.find((x) => x.name === t.program);
+    if (!p || !await sure(`Close ${p.name}?`, `This frees about ${say(p.size)}. ${p.warn}`, `Close ${p.name}`)) return;
+  }
+  button.disabled = true; button.textContent = "Closing…";
+  try {
+    const d = await send("/close", t.program ? { program: t.program } : { chat: t.chat });
+    message(t.program ? d.closed ? `${t.program} is closed, ${say(d.freed)} freed` : d.asking ? `${t.program} is still open. It may be asking you to save: look at its window.` : `A part of ${t.program} is run by Windows and stays. ${say(d.freed)} freed` : d.freed ? `${say(d.freed)} freed` : "This chat is working again, so it stays open");
+    await refresh();
+  } finally { button.disabled = false; button.textContent = "Close"; }
+}
+
+const R = 88, ROUND = 2 * Math.PI * R;
+for (let i = 0; i < 60; i++) {
+  const l = document.createElementNS("http://www.w3.org/2000/svg", "line"), long = i % 5 === 0;
+  for (const [k, v] of Object.entries({ x1: 100, x2: 100, y1: 27, y2: long ? 32 : 29.5, stroke: "var(--tick)", "stroke-width": long ? 1.3 : .7, "stroke-linecap": "round", transform: `rotate(${i * 6} 100 100)` })) l.setAttribute(k, v);
+  $("ticks").append(l);
+}
+const parts = KINDS.map((kind) => {
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  for (const [k, v] of Object.entries({ cx: 100, cy: 100, r: R, class: "part", "stroke-dasharray": `0 ${ROUND}` })) c.setAttribute(k, v);
+  c.style.stroke = color(kind);
+  c.addEventListener("pointerenter", () => pick(kind)); c.addEventListener("pointerleave", () => pick(null));
+  $("parts").append(c); return c;
+});
+const ofKind = (kind) => now.programs.filter((p) => p.kind === kind);
+const sum = (list) => list.reduce((a, p) => a + p.size, 0);
+function pick(kind) {
+  picked = kind; if (!now) return;
+  parts.forEach((c, i) => c.classList.toggle("on", KINDS[i] === kind));
+  $("ring").toggleAttribute("data-on", !!kind);
+  const all = sum(now.programs), list = kind ? ofKind(kind) : now.programs;
+  big($("midSize"), sum(list));
+  $("midName").textContent = kind || "used by programs";
+  $("midMore").textContent = kind ? `${Math.round(100 * sum(list) / all)}% of all` : `${say(now.ram)} RAM in this PC`;
+}
+
+function draw() {
+  const d = now, used = d.ram - d.free;
+  big($("free"), d.free);
+  $("level").className = `pill ${d.level}`;
+  $("level").textContent = { good: "All fine", low: "Getting full", bad: "Too full, close something" }[d.level];
+  $("ram").textContent = `${say(used)} of ${say(d.ram)}`; $("ramBar").style.width = `${100 * used / d.ram}%`;
+  $("used").textContent = `${say(d.used)} of ${say(d.limit)}`; $("usedBar").style.width = `${100 * d.used / d.limit}%`;
+  if (d.past.length > 2) {
+    const y = (v) => 48 - 46 * v / Math.max(...d.past), pts = d.past.map((v, i) => `${300 * i / (d.past.length - 1)},${y(v)}`).join(" ");
+    $("past").innerHTML = `<polygon points="0,50 ${pts} 300,50" fill="var(--track)"/><polyline points="${pts}" fill="none" stroke="var(--k1)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    $("pastText").textContent = `Free memory, last ${d.past.length - 1} min. Lowest ${say(Math.min(...d.past))}`;
+  }
+  const all = sum(d.programs); let at = 0;
+  KINDS.forEach((kind, i) => {
+    const long = ROUND * sum(ofKind(kind)) / all;
+    parts[i].setAttribute("stroke-dasharray", `${Math.max(0, long - 2)} ${ROUND}`); // 2 of white between the parts
+    parts[i].setAttribute("stroke-dashoffset", -at - 1); at += long;
+  });
+  pick(picked);
+  rows($("legend"), KINDS.filter((k) => ofKind(k).length), (k) => k, (k) => {
+    const b = make("button"); b.type = "button"; const dot = make("span", "dot"); dot.style.background = color(k);
+    b.append(dot, make("span", "", k), make("b"));
+    b.onpointerenter = b.onfocus = () => pick(k); b.onpointerleave = b.onblur = () => pick(null); return b;
+  }, (b, k) => { b.lastChild.textContent = say(sum(ofKind(k))); });
+
+  const can = sum(d.tips);
+  $("tipText").textContent = d.tips.length ? `This can free about ${say(can)}` : "";
+  const tip = new Map(d.tips.map((t) => [String(t.chat ?? t.program), t]));
+  rows($("tips"), d.tips.length ? d.tips : [null], (t) => t ? t.chat ?? t.program : "none", (t) => {
+    if (!t) return make("li", "empty", "Nothing big to close. ODIN, Tally and McAfee are never in this list.");
+    const li = make("li"), text = make("div"), b = make("button", "main", "Close"); b.type = "button";
+    text.append(make("span", "name"), make("small")); b.onclick = () => attempt(() => closeTip(closeTip.all.get(li.dataset.key), b));
+    li.append(text, make("span", "size"), b); return li;
+  }, (li, t) => { if (!t) return; const n = li.querySelector(".name"); n.textContent = n.title = t.name; li.querySelector("small").textContent = t.why; li.querySelector(".size").textContent = say(t.size); li.querySelector("button").setAttribute("aria-label", `Close ${t.name}`); });
+  closeTip.all = tip;
+
+  const top = d.programs[0].size;
+  rows($("bars"), d.programs.filter((p) => p.size > 5 * MB), (p) => p.name, (p) => {
+    const li = make("li"), row = make("div", "row"), label = make("div", "label"), open = make("button", "open"), line = make("div", "line"), fill = make("i"), b = make("button", "small", "Close"), lock = make("span", "locked"), inside = make("ul", "inside");
+    fill.style.background = color(p.kind); open.type = b.type = "button"; inside.hidden = true; open.setAttribute("aria-expanded", "false");
+    open.onclick = () => { inside.hidden = !inside.hidden; open.setAttribute("aria-expanded", String(!inside.hidden)); };
+    b.onclick = () => attempt(() => closeTip({ program: p.name }, b)); b.setAttribute("aria-label", `Close ${p.name}`);
+    open.append(make("span", "name", p.name)); label.append(open, make("small")); line.append(fill); lock.append(icon(DRAW.lock, 17)); lock.title = "Never closed from here"; row.append(label, line, make("span", "size"), b, lock); li.append(row, inside);
+    row.onpointerenter = () => pick(p.kind); row.onpointerleave = () => pick(null); return li;
+  }, (li, p) => {
+    const small = li.querySelector("small"); small.textContent = small.title = p.note;
+    li.querySelector(".open").disabled = p.parts.length < 2; li.querySelector(".row .small").hidden = !p.close; li.querySelector(".locked").hidden = !p.locked || p.close;
+    li.querySelector(".line i").style.width = `${100 * p.size / top}%`; li.querySelector(".size").textContent = say(p.size);
+    const big = p.parts.filter((x) => x[2] >= MB), rest = p.parts.filter((x) => x[2] < MB);
+    if (rest.length) big.push([`${rest.length} smaller than 1 MB`, "", rest.reduce((a, x) => a + x[2], 0), 0]);
+    rows(li.querySelector(".inside"), big, (x) => x[0], () => { const e = make("li"), n = make("span"); n.append(make("span"), " ", make("small")); e.append(n, make("span", "soft"), make("b")); return e; },
+      (e, x) => { e.querySelector("span span").textContent = x[0]; e.querySelector("small").textContent = x[1]; e.children[1].textContent = x[3] > 1 ? `${x[3]} processes` : ""; e.querySelector("b").textContent = say(x[2]); });
+  });
+
+  rows($("chats"), d.chats.length ? d.chats : [null], (c) => c ? c.id : "none", (c) => {
+    if (!c) return make("li", "empty", "No Claude chat is open.");
+    const li = make("li"), text = make("div"); text.append(make("span", "name"), make("small")); const b = make("button", "small", "Close"); b.type = "button"; b.onclick = () => attempt(() => closeTip({ chat: c.id }, b)); li.append(make("span", "live"), text, make("span", "size"), b); return li;
+  }, (li, c) => { if (!c) return; li.querySelector("button").hidden = !c.close; li.querySelector("button").setAttribute("aria-label", `Close ${c.name}`); li.querySelector(".live").classList.toggle("busy", c.busy); const n = li.querySelector(".name"); n.textContent = n.title = c.name; li.querySelector("small").textContent = c.state; li.querySelector(".size").textContent = say(c.size); });
+
+  $("chats").closest(".card").hidden = !d.claude; $("chats").closest(".cards").style.gridTemplateColumns = d.claude ? "" : "minmax(0,1fr)";
+  paused(d.paused);
+  $("auto").checked = d.auto;
+  if (![...$("minutes").options].some((o) => +o.value === d.minutes)) $("minutes").add(new Option(d.minutes, d.minutes));
+  if (document.activeElement !== $("minutes")) $("minutes").value = d.minutes;
+  $("freed").textContent = d.freed ? `Freed so far: ${say(d.freed)}.` : "";
+  $("when").textContent = d.paused ? "Paused. Nothing is closed or logged" : `Watching. Last look ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`;
+}
+async function refresh() {
+  if (!running) return;
+  try { const r = await fetch("/state"); if (!r.ok) throw 0; const d = await r.json(); if (now && now.page !== d.page) return location.reload(); now = d; } catch { $("when").textContent = "Not running. Open MemoryPilot from the desktop."; return; }
+  draw();
+  if (view === "background") await report();
+  if (view === "log") await log();
+}
+
+const hours = (s) => s < 60 ? "0 min" : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+const WORDS = { unused: ["Not used", "low"], helper: ["Works in the background", ""], wait: ["Still watching", ""], used: ["You use it", "good"] };
+async function report() {
+  const d = await (await fetch("/report")).json(), idle = d.rows.filter((r) => r.advice === "unused" && r.size), held = sum(idle);
+  const waits = d.rows.filter((r) => r.advice === "wait" && r.size), judged = d.rows.length - waits.length;
+  $("unused").textContent = judged ? say(held) : "Still watching"; $("unusedText").textContent = !judged ? `The first verdicts come in about ${Math.max(1, Math.ceil((1800 - Math.max(0, ...waits.map((r) => r.running))) / 60))} minutes` : idle.length ? `held now by ${idle.length} program${idle.length > 1 ? "s" : ""} you did not use` : "held by programs you did not use";
+  $("watched").textContent = `Counted on ${d.days.length} day${d.days.length > 1 ? "s" : ""}, up to the last 7. A program gets a verdict after 30 minutes. “Used” means its window was in front while you worked.${d.tiny ? ` ${d.tiny} helpers under 20 MB are left out.` : ""}`;
+  report.rows = new Map(d.rows.map((r) => [r.name, r]));
+  for (const n of [...chosen]) if (!report.rows.get(n)?.close) chosen.delete(n);
+  rows($("report"), d.rows, (r) => r.name, (r) => {
+    const tr = make("tr"); for (let i = 0; i < 8; i++) tr.append(make("td", i > 2 && i < 6 ? "num" : ""));
+    const b = make("button", "small", "Close"), tick = make("input", "tick"), lock = make("button", "lock"), acts = make("div", "acts"), name = make("label", "name", r.name);
+    tick.type = "checkbox"; tick.id = name.htmlFor = `pick-${r.name}`; tick.setAttribute("aria-label", `Select ${r.name}`); tick.onchange = () => { tick.checked ? chosen.add(r.name) : chosen.delete(r.name); tr.classList.toggle("chosen", tick.checked); many(); };
+    b.type = lock.type = "button"; b.setAttribute("aria-label", `Close ${r.name}`); b.onclick = () => attempt(() => closeTip({ program: r.name }, b));
+    lock.onclick = () => attempt(async () => { const on = lock.getAttribute("aria-pressed") !== "true"; await send("/lock", { program: r.name, on }); message(on ? `${r.name} is locked: it is never closed from here` : `${r.name} can be closed again`); await refresh(); });
+    acts.append(b, lock); tr.children[0].append(tick); tr.children[1].append(name, make("small")); tr.children[2].append(make("span")); tr.children[7].append(acts); return tr;
+  }, (tr, r) => {
+    const c = tr.children, tick = c[0].firstChild, [b, lock] = c[7].firstChild.children, held = r.locked ? "true" : "false";
+    tick.disabled = !r.close; tick.checked = chosen.has(r.name); tr.classList.toggle("chosen", tick.checked);
+    c[1].lastChild.textContent = r.what; c[2].firstChild.textContent = r.locked ? "Never close" : WORDS[r.advice][0]; c[2].firstChild.className = `tag ${r.locked ? "good" : WORDS[r.advice][1]}`;
+    c[3].textContent = r.size ? say(r.size) : "Closed"; c[4].textContent = hours(r.running); c[4].title = r.since ? `Open since ${new Date(r.since * 1000).toLocaleString()}` : ""; c[5].textContent = hours(r.used);
+    c[6].textContent = r.starts === "service" ? "Yes, as a service" : r.starts === true ? "Yes" : r.starts === false ? "Switched off" : "Not in the list"; b.hidden = !r.close;
+    lock.hidden = !r.can_lock; if (lock.getAttribute("aria-pressed") !== held) { lock.setAttribute("aria-pressed", held); lock.replaceChildren(icon(r.locked ? DRAW.lock : DRAW.open, 17)); lock.title = r.locked ? "Locked: never closed from here. Click to unlock" : "Lock it, so it is never closed from here"; lock.setAttribute("aria-label", `Never close ${r.name}`); }
+  });
+  many();
+  rows($("starts"), d.starts, (s) => s.name, (s) => {
+    const li = make("li"), name = make("label", "name", s.name), sw = make("input", "switch"); sw.type = "checkbox"; sw.setAttribute("role", "switch"); sw.id = name.htmlFor = `start-${s.name}`;
+    sw.onchange = () => attempt(async () => { const on = sw.checked; try { await send("/start", { program: s.name, on }); message(on ? `${s.name} now starts with Windows` : `${s.name} no longer starts with Windows`); } finally { await report(); } });
+    li.append(name, sw); return li;
+  }, (li, s) => { const sw = li.lastChild; sw.checked = s.on; sw.disabled = !s.can; li.title = s.can ? "" : "Only an administrator can change this one, on Windows’ own page"; });
+}
+const chosen = new Set(), closable = () => [...report.rows.values()].filter((r) => r.close);
+function many() {
+  const list = [...chosen].map((n) => report.rows.get(n)), b = $("many"), every = closable();
+  b.disabled = !list.length; b.textContent = list.length ? `Close ${list.length} app${list.length > 1 ? "s" : ""}, free ${say(sum(list))}` : "Close selected";
+  $("all").textContent = every.length && chosen.size === every.length ? "Select none" : "Select all"; $("all").hidden = !every.length;
+}
+$("all").onclick = () => { const every = closable(), none = chosen.size === every.length; chosen.clear(); if (!none) every.forEach((r) => chosen.add(r.name)); attempt(report); };
+$("many").onclick = () => attempt(async () => {
+  const list = [...chosen].map((n) => report.rows.get(n));
+  if (!await sure(`Close ${list.length} app${list.length > 1 ? "s" : ""}?`, `${list.map((r) => r.name).join(", ")}. This frees about ${say(sum(list))}. Save your work in them first.${list.some((r) => ["OneDrive", "Google Drive"].includes(r.name)) ? " Your cloud files stop syncing until you open them again." : ""}`, "Close them")) return;
+  $("many").disabled = true; $("many").textContent = "Closing…";
+  const done = await Promise.all(list.map((r) => send("/close", { program: r.name }).then((d) => ({ ...d, name: r.name }), () => ({ name: r.name, freed: 0 }))));
+  const open = done.filter((d) => !d.closed).map((d) => d.name); chosen.clear();
+  message(`${say(done.reduce((a, d) => a + d.freed, 0))} freed${open.length ? `. Still open: ${open.join(", ")}` : ""}`); await refresh();
+});
+
+const clock = (t) => { const [h, m] = t.split(":"); return `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`; };
+const inDay = (t) => t.split(":").reduce((a, x) => a * 60 + +x, 0);
+const bytes = (text) => { const m = [...text.matchAll(/([\d.]+) (GB|MB)/g)].at(-1); return m ? m[1] * (m[2] === "GB" ? GB : MB) : 0; };
+let today = null, shown = "", at = null; // at: the minute looked at, null is the latest
+/** Turns the lines of the log into what a person would say. */
+function story(d) {
+  const out = [];
+  for (const [time, kind, text] of d.events) {
+    const chat = text.match(/^Claude chat '(.*)', idle (\d+) min/), last = out.at(-1);
+    let one = { time, kind, look: "", draw: DRAW.swap, title: text, more: "", freed: 0 };
+    if (kind === "CLOSED" && chat) one = { ...one, look: "good", draw: DRAW.chat, title: chat[1], more: `Claude chat closed after ${chat[2]} idle min`, freed: bytes(text) };
+    else if (kind === "CLOSED") one = { ...one, look: "good", draw: DRAW.close, title: `${text.split(",")[0]} closed`, more: "You closed it", freed: bytes(text) };
+    else if (kind === "KEPT") one = { ...one, look: "low", draw: DRAW.lock, title: chat ? chat[1] : text.split(",")[0], more: "Stayed open" };
+    else if (kind === "ALARM") one = { ...one, look: "bad", draw: DRAW.alert, title: "Memory was nearly full", more: text };
+    else if (kind === "ERROR") one = { ...one, look: "bad", draw: DRAW.alert, title: "One look did not work", more: text };
+    else if (kind === "PAUSE" || kind === "PLAY" || kind === "STOP") one = { ...one, draw: kind === "PLAY" ? DRAW.play : DRAW.pause };
+    else if (kind === "OFF") one = { ...one, look: "low", draw: DRAW.power };
+    else if (kind === "START") { if (last?.kind === "START") { last.more = `${last.times = (last.times || 1) + 1} times, first at ${clock(time)}`; continue; } one = { ...one, draw: DRAW.play, title: "Started watching" }; }
+    out.push(one);
+  }
+  const low = lowest(d.minutes); if (low) out.push({ time: low[0], kind: "LOW", look: low[1] < 2 * GB ? "bad" : "low", draw: DRAW.down, title: `Lowest point, ${say(low[1])} free`, more: low[3][0] ? `${low[3][0][0]} used the most` : "" });
+  return out.sort((a, b) => b.time.localeCompare(a.time));
+}
+const lowest = (list) => list.reduce((a, x) => !a || x[1] < a[1] ? x : a, null);
+async function log() {
+  const d = today = await (await fetch(`/day?${shown}`)).json(), i = d.days.indexOf(d.day), name = (x) => x === d.days[0] && x === new Date().toLocaleDateString("sv") ? "Today" : new Date(`${x}T12:00`).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  $("dayName").textContent = d.day ? name(d.day) : "No log yet"; $("older").disabled = i + 1 >= d.days.length; $("newer").disabled = i <= 0;
+  const list = d.minutes, things = story(d), freed = things.reduce((a, x) => a + (x.freed || 0), 0), low = lowest(list);
+  const stats = list.length ? [[say(list.at(-1)[1]), i ? "at the end" : "free now"], [say(list.reduce((a, x) => a + x[1], 0) / list.length), "on average"], [say(low[1]), `lowest, ${clock(low[0])}`], [say(freed), "freed by closing"]] : [];
+  rows($("stats"), stats, (s) => s[1].split(",")[0], () => { const e = make("div"); e.append(make("b"), make("small")); return e; }, (e, s) => { e.firstChild.textContent = s[0]; e.lastChild.textContent = s[1]; });
+  rows($("events"), things, (x) => `${x.time}${x.kind}${x.title}`, (x) => { const li = make("li"), bead = make("span", `bead ${x.look}`), text = make("div"); bead.append(icon(x.draw, 19)); text.append(make("span", "name"), make("small")); li.append(bead, text, make("span", "plus")); return li; },
+    (li, x) => { const n = li.querySelector(".name"); n.textContent = n.title = x.title; li.querySelector("small").textContent = `${clock(x.time)}${x.more ? ` · ${x.more}` : ""}`; const p = li.lastChild; p.hidden = !x.freed; p.textContent = `+${say(x.freed || 0)}`; });
+  plot(list, things); moment();
+}
+/** Free memory over the day. A gap of more than 3 minutes stays open: then nobody was watching. */
+function plot(list, things) {
+  const box = $("plot"); if (!list.length) { box.replaceChildren(); return; }
+  const from = inDay(list[0][0]), to = Math.max(from + 600, inDay(list.at(-1)[0])), high = Math.max(4, Math.ceil(Math.max(...list.map((x) => x[1])) / GB) + 1), lines = [], words = [];
+  const x = (t) => 100 * (inDay(t) - from) / (to - from), y = (b) => 100 - 100 * b / GB / high;
+  list.forEach((p, i) => { if (!i || inDay(p[0]) - inDay(list[i - 1][0]) > 180) lines.push([]); lines.at(-1).push([x(p[0]), y(p[1])]); });
+  const step = high > 8 ? 4 : 2; let svg = `<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7cecff" stop-opacity=".62"/><stop offset="1" stop-color="#7cecff" stop-opacity=".03"/></linearGradient></defs>`;
+  for (let g = 0; g <= high; g += step) { svg += `<line x1="0" x2="100" y1="${y(g * GB)}" y2="${y(g * GB)}" stroke="#fff" stroke-opacity=".16" vector-effect="non-scaling-stroke"/>`; const s = make("span", "y", `${g} GB`); s.style.top = `${y(g * GB)}%`; words.push(s); }
+  for (const p of lines) {
+    const curve = p.map(([a, b], i) => { if (!i) return `M${a},${b}`; const m = (p[i - 1][0] + a) / 2; return `C${m},${p[i - 1][1]} ${m},${b} ${a},${b}`; }).join("");
+    svg += `<path d="${curve}L${p.at(-1)[0]},100L${p[0][0]},100Z" fill="url(#fill)"/><path d="${curve}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  }
+  for (let i = 0; i <= 4; i++) { const t = from + (to - from) * i / 4, s = make("span", "x", clock(`${Math.floor(t / 3600)}:${String(Math.floor(t % 3600 / 60)).padStart(2, "0")}`)); s.style.left = `${25 * i}%`; if (i === 4) s.style.transform = "translateX(-100%)"; if (!i) s.style.transform = "none"; words.push(s); }
+  const near = (t) => list.reduce((a, b) => Math.abs(inDay(b[0]) - t) < Math.abs(inDay(a[0]) - t) ? b : a);
+  for (const e of things) if (e.freed || e.look === "bad") { const p = near(inDay(e.time)), m = make("span", `mark ${e.look}`); m.style.left = `${Math.min(100, Math.max(0, x(e.time)))}%`; m.style.top = `${y(p[1])}%`; words.push(m); }
+  const old = box.querySelector("input"), slide = old || make("input"); // stays, so a drag goes on while the numbers are renewed
+  slide.type = "range"; slide.min = 0; slide.max = list.length - 1; slide.setAttribute("aria-label", "Minute of the day"); if (at === null) slide.value = list.length - 1;
+  const set = (i) => { at = i >= list.length - 1 ? null : i; slide.value = i; moment(); };
+  slide.oninput = () => set(+slide.value);
+  slide.onpointermove = (e) => { const r = box.getBoundingClientRect(), t = from + (e.clientX - r.left) / r.width * (to - from); set(list.indexOf(near(t))); };
+  const hair = make("div"), spot = make("div"); hair.id = "hair"; spot.id = "spot"; plot.place = (p) => { hair.style.left = spot.style.left = `${x(p[0])}%`; spot.style.top = `${y(p[1])}%`; slide.setAttribute("aria-valuetext", `${clock(p[0])}, ${say(p[1])} free`); };
+  for (const c of [...box.children]) if (c !== slide) c.remove();
+  box.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>`); box.append(...words, hair, spot); if (!old) box.append(slide);
+}
+const mini = KINDS.map((kind) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); for (const [k, v] of Object.entries({ cx: 50, cy: 50, r: 42 })) c.setAttribute(k, v); c.style.stroke = color(kind); $("miniParts").append(c); return c; });
+/** What was using the memory in the minute under the line. */
+function moment() {
+  const list = today.minutes, p = at === null ? list.at(-1) : list[Math.min(at, list.length - 1)]; $("latest").hidden = at === null;
+  $("momentTitle").textContent = p ? `What used it at ${clock(p[0])}` : "Nothing was logged on this day"; document.querySelector(".moment").hidden = !p; if (!p) return;
+  plot.place(p); $("miniFree").textContent = say(p[1]);
+  const used = p[3], all = used.reduce((a, x) => a + x[1], 0) || 1, round = 2 * Math.PI * 42; let from = 0;
+  KINDS.forEach((kind, i) => { const part = round * used.filter((x) => x[2] === kind).reduce((a, x) => a + x[1], 0) / all; mini[i].setAttribute("stroke-dasharray", `${Math.max(0, part - 1.5)} ${round}`); mini[i].setAttribute("stroke-dashoffset", -from - .75); from += part; });
+  rows($("then"), used.slice(0, 7), (x) => x[0], (x) => { const li = make("li"), line = make("div", "line"), fill = make("i"); fill.style.background = color(x[2]); line.append(fill); li.append(make("span", "name", x[0]), line, make("b")); return li; }, (li, x) => { li.querySelector("i").style.width = `${100 * x[1] / used[0][1]}%`; li.lastChild.textContent = say(x[1]); });
+}
+const turn = (by) => attempt(async () => { shown = today.days[today.days.indexOf(today.day) + by] || ""; if (shown === today.days[0]) shown = ""; at = null; await log(); });
+$("older").onclick = () => turn(1); $("newer").onclick = () => turn(-1); $("latest").onclick = () => { at = null; attempt(log); };
+
+let view = "now";
+function go(to) {
+  view = ["now", "background", "log"].includes(to) ? to : "now";
+  for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== view;
+  for (const b of document.querySelectorAll("nav button")) b.dataset.go === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  refresh();
+}
+document.querySelector("nav").onclick = (e) => { if (e.target.dataset.go) history.replaceState(null, "", `#${e.target.dataset.go}`), go(e.target.dataset.go); };
+$("startup").onclick = () => attempt(() => send("/startup"));
+const settings = () => attempt(async () => { await send("/settings", { auto: $("auto").checked, minutes: +$("minutes").value }); message("Saved"); });
+$("auto").onchange = $("minutes").onchange = settings;
+function paused(on) {
+  document.body.classList.toggle("paused", on); const b = $("pause"); if (b.dataset.on === String(on)) return;
+  b.dataset.on = on; b.replaceChildren(icon(on ? DRAW.play : DRAW.pause)); b.title = on ? "Watch again" : "Pause watching"; b.setAttribute("aria-label", b.title);
+}
+$("pause").onclick = () => attempt(async () => { const on = !now.paused; await send("/pause", { on }); message(on ? "Paused. Idle chats stay open and nothing is logged" : "Watching again"); await refresh(); });
+$("off").onclick = () => attempt(async () => {
+  const open = (now?.programs || []).map((p) => p.name).filter((n) => ["ODIN", "Tally", "Excel", "Word", "Document Reader"].includes(n));
+  if (!await sure("Shut down the PC now?", `Everything is forced to close at once, without asking to save.${open.length ? ` Open now: ${open.join(", ")}. Save your work first.` : " Save your work first."}`, "Shut down", true)) return;
+  await send("/shutdown"); message("Shutting down…");
+});
+const theme = () => { const dark = document.documentElement.dataset.theme === "dark", b = $("look"); b.replaceChildren(icon(dark ? DRAW.sun : DRAW.moon)); b.title = dark ? "Light colours" : "Dark colours"; b.setAttribute("aria-label", b.title); };
+$("look").onclick = () => { const t = document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; try { localStorage.setItem("look", t); } catch { /* only for now */ } theme(); };
+theme(); go(location.hash.slice(1));
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
